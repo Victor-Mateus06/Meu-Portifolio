@@ -762,7 +762,7 @@
           </button>
         </div>
         <div class="lightbox-frame" id="lightbox-frame">
-          <iframe id="lightbox-video" title="Vídeo" allow="autoplay; fullscreen" allowfullscreen style="width:100%;height:100%;border:0;background:#000"></iframe>
+          <video id="lightbox-video" controls playsinline preload="auto" style="width:100%;height:100%;background:#000;object-fit:contain"></video>
         </div>
         <a class="lightbox-drive" id="lightbox-drive" href="#" target="_blank" rel="noopener">
           <span data-i18n="openDrive">Abrir no Google Drive</span>
@@ -781,10 +781,14 @@
         var closeBtn = document.getElementById("lightbox-close");
         var lastCard = null;
 
-        function fitFrame() {
-          frame.style.width = Math.min(430, window.innerWidth - 36) + "px";
-          frame.style.aspectRatio = "9 / 16";
-          frame.style.maxHeight = (window.innerHeight - 150) + "px";
+        function fitFrame(ratio) {
+          if (!ratio) ratio = 9 / 16;
+          var maxW = Math.min(720, window.innerWidth - 36);
+          var maxH = window.innerHeight - 170;
+          var w = Math.min(maxW, maxH * ratio);
+          frame.style.width = w + "px";
+          frame.style.aspectRatio = ratio + " / 1";
+          frame.style.maxHeight = maxH + "px";
         }
 
         function openVideo(card) {
@@ -795,7 +799,12 @@
           frame.style.width = "";
           frame.style.aspectRatio = "";
           
-          player.src = "https://drive.google.com/file/d/" + id + "/preview"; fitFrame();
+          var ratio = cover && cover.naturalWidth ? cover.naturalWidth / cover.naturalHeight : 9 / 16;
+          fitFrame(ratio);
+          player.poster = cover ? cover.getAttribute("src") : "";
+          player.src = "https://drive.usercontent.google.com/download?id=" + id + "&export=download&confirm=t";
+          player.load();
+          var pp = player.play(); if (pp && pp.catch) pp.catch(function () {});
           driveLink.href = "https://drive.google.com/file/d/" + id + "/view";
           lightbox.hidden = false;
           lightbox.classList.add("open");
@@ -807,12 +816,15 @@
         function closeVideo() {
           lightbox.classList.remove("open");
           lightbox.hidden = true;
-player.removeAttribute("src");
+player.pause(); player.removeAttribute("src"); player.removeAttribute("poster"); player.load();
           document.body.style.overflow = "";
           if (lastCard) lastCard.focus();
         }
 
         
+        player.addEventListener("loadedmetadata", function () {
+          if (player.videoWidth && player.videoHeight) fitFrame(player.videoWidth / player.videoHeight);
+        });
         window.addEventListener("resize", function () {
           if (lightbox.classList.contains("open")) fitFrame();
         });
